@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description"
+        content="TaskFlow is a task management application for organising and prioritising daily tasks.">
+
+    <title>TaskFlow | Task Management Application</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <script src="script.js" defer></script>
+</head>
+
+<body>
+
+    <div class="app-container">
+
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+
+            <div class="sidebar-brand">
+                <span class="logo">TaskFlow</span>
+            </div>
+
+            <nav class="sidebar-nav" aria-label="Main navigation">
+
+                <p class="nav-heading">Workspace</p>
+
+                <ul class="nav-list">
+                    <li>
+                        <button type="button" class="nav-link active" data-view="dashboard" aria-current="true">
+                            Dashboard
+                        </button>
+                    </li>
+
+                    <li>
+                        <button type="button" class="nav-link" data-view="all">
+                            All tasks
+                        </button>
+                    </li>
+
+                    <li>
+                        <button type="button" class="nav-link" data-view="pending">
+                            Pending
+                        </button>
+                    </li>
+
+                    <li>
+                        <button type="button" class="nav-link" data-view="completed">
+                            Completed
+                        </button>
+                    </li>
+
+                    <li>
+                        <button type="button" class="nav-link" data-view="settings">
+                            Settings
+                        </button>
+                    </li>
+                </ul>
+
+            </nav>
+
+        </aside>
+
+
+
+        <!-- Main content -->
+        <main class="main-content">
+
+            <!-- Dashboard header -->
+            <header class="dashboard-header">
+
+                <div class="header-content">
+                    <h1 id="page-title">Dashboard</h1>
+                    <p>Organise your tasks and stay productive.</p>
+                </div>
+
+                <button type="button" class="btn btn-primary" id="add-task-btn">
+                    + Add task
+                </button>
+            </header>
+
+            <!-- Task statistics -->
+            <section class="stats-section" aria-label="Task statistics">
+
+                <div class="stat-card">
+                    <h2 class="stat-title">Total tasks</h2>
+                    <p class="stat-value" id="total-tasks">0</p>
+                </div>
+
+                <div class="stat-card">
+                    <h2 class="stat-title">Pending</h2>
+                    <p class="stat-value" id="pending-tasks">0</p>
+                </div>
+
+                <div class="stat-card">
+                    <h2 class="stat-title">Completed</h2>
+                    <p class="stat-value" id="completed-tasks">0</p>
+                </div>
+
+                <div class="stat-card">
+                    <h2 class="stat-title">Overdue</h2>
+                    <p class="stat-value" id="overdue-tasks">0</p>
+                </div>
+
+            </section>
+
+
+            <!-- Completion progress -->
+            <section class="progress-section" aria-labelledby="progress-title">
+
+                <div class="progress-header">
+                    <h2 id="progress-title">Completion progress</h2>
+                    <span id="progress-percentage">0%</span>
+                </div>
+
+                <progress id="completion-progress" class="progress-bar" value="0" max="100"
+                    aria-labelledby="progress-title">
+                    0%
+                </progress>
+
+                <p class="progress-description" id="progress-description">
+                    0 of 0 tasks completed
+                </p>
+
+            </section>
+
+
+            <!-- Task management -->
+            <section class="tasks-section" aria-labelledby="tasks-title">
+
+                <h2 id="tasks-title">My tasks</h2>
+
+                <!-- Task controls -->
+                <div class="task-controls">
+
+                    <!-- Search -->
+                    <div class="search-group">
+                        <label for="task-search">Search tasks</label>
+
+                        <input type="search" id="task-search" class="search-input" placeholder="Search tasks...">
+                    </div>
+
+                    <!-- Priority filter -->
+                    <div class="filter-group">
+                        <label for="priority-filter">Priority</label>
+
+                        <select id="priority-filter" class="filter-select">
+                            <option value="all">All priorities</option>
+                            <option value="high">High</option>
+                            <option value="medium">Medium</option>
+                            <option value="low">Low</option>
+                        </select>
+                    </div>
+
+                    <!-- Sorting -->
+                    <div class="sort-group">
+                        <label for="task-sort">Sort by</label>
+
+                        <select id="task-sort" class="sort-select">
+                            <option value="newest">Newest first</option>
+                            <option value="oldest">Oldest first</option>
+                            <option value="due-date">Due date</option>
+                            <option value="priority">Priority</option>
+                            <option value="alphabetical">Alphabetical</option>
+                        </select>
+                    </div>
+
+                </div>
+
+                <!-- Task list -->
+                <ul class="task-list" id="task-list">
+
+                    <!-- Tasks will be generated dynamically using JavaScript -->
+
+                </ul>
+
+                <!-- Empty state -->
+                <div class="empty-state" id="empty-state" role="status">
+
+                    <h3>No tasks found</h3>
+
+                    <p>Add your first task to get started.</p>
+
+                </div>
+
+            </section>
+
+        </main>
+
+
+    </div>
+
+
+    <!-- Add/Edit task modal -->
+    <dialog class="task-modal" id="task-modal" aria-labelledby="modal-title">
+
+        <div class="modal-header">
+
+            <h2 id="modal-title">Add new task</h2>
+
+            <button type="button" class="modal-close" id="close-modal-btn" aria-label="Close task form">
+                &times;
+            </button>
+
+        </div>
+
+        <p class="modal-description">
+            Enter the details of your task.
+        </p>
+
+        <!-- Task form -->
+        <form id="task-form">
+
+            <!-- Task ID -->
+            <input type="hidden" id="task-id" name="taskId">
+
+            <!-- Task title -->
+            <div class="form-group">
+
+                <label for="task-title">Task title *</label>
+
+                <input type="text" id="task-title" name="title" placeholder="Enter task title" maxlength="100" required>
+
+            </div>
+
+            <!-- Task description -->
+            <div class="form-group">
+
+                <label for="task-description">Description</label>
+
+                <textarea id="task-description" name="description" placeholder="Enter task description (optional)"
+                    rows="4" maxlength="500"></textarea>
+
+            </div>
+
+            <div class="form-row">
+
+                <!-- Task priority -->
+                <div class="form-group">
+
+                    <label for="task-priority">Priority</label>
+
+                    <select id="task-priority" name="priority">
+                        <option value="low">Low</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="high">High</option>
+                    </select>
+
+                </div>
+
+                <!-- Task due date -->
+                <div class="form-group">
+
+                    <label for="task-due-date">Due date</label>
+
+                    <input type="date" id="task-due-date" name="dueDate">
+
+                </div>
+
+            </div>
+
+            <!-- Form actions -->
+            <div class="modal-actions">
+
+                <button type="button" class="btn btn-secondary" id="cancel-task-btn">
+                    Cancel
+                </button>
+
+                <button type="submit" class="btn btn-primary" id="save-task-btn">
+                    Save task
+                </button>
+
+            </div>
+
+        </form>
+
+    </dialog>
+
+</body>
+
+</html>
