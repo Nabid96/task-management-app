@@ -591,7 +591,12 @@ h3 {
 .task-content {
     flex: 1;
     min-width: 0;
-    overflow-wrap: anywhere;
+}
+
+.task-title,
+.task-description {
+    overflow-wrap: break-word;
+    word-break: normal;
 }
 
 .task-title {
@@ -630,12 +635,14 @@ h3 {
 .priority-badge {
     display: inline-flex;
     align-items: center;
+    flex-shrink: 0;
 
     padding: var(--space-xs) var(--space-sm);
     border-radius: 999px;
 
     font-size: var(--font-size-xs);
     font-weight: 600;
+    white-space: nowrap;
 }
 
 .priority-high {
@@ -682,6 +689,28 @@ h3 {
 .task-action-btn.delete-btn:hover {
     background-color: #fee2e2;
     color: var(--color-danger);
+}
+
+/* Settings placeholder */
+
+.settings-section {
+    padding: var(--space-lg);
+
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+
+    box-shadow: var(--shadow-sm);
+}
+
+.settings-section h2 {
+    margin-bottom: var(--space-sm);
+    font-size: var(--font-size-lg);
+}
+
+.settings-section p {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-secondary);
 }
 
 /* Empty state */
@@ -962,7 +991,8 @@ h3 {
 
     .stat-card,
     .progress-section,
-    .tasks-section {
+    .tasks-section,
+    .settings-section {
         padding: var(--space-md);
     }
 
@@ -1013,6 +1043,25 @@ h3 {
 
     .form-row {
         grid-template-columns: 1fr;
+    }
+
+    .task-item {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: start;
+        gap: var(--space-sm) var(--space-md);
+    }
+
+    .task-content {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .task-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+        width: 100%;
+        margin-left: 0;
     }
 
     .task-modal {
