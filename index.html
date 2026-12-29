@@ -7,10 +7,37 @@
 
     <meta name="description"
         content="TaskFlow is a task management application for organising and prioritising daily tasks.">
+    <meta name="color-scheme" content="light dark">
 
     <title>TaskFlow | Task Management Application</title>
 
     <link rel="stylesheet" href="style.css">
+
+    <!-- Apply the saved theme before first paint to reduce flashing. -->
+    <script>
+        (function () {
+            var preference = 'system';
+
+            try {
+                var storedTheme = localStorage.getItem('taskflow-theme');
+                if (storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system') {
+                    preference = storedTheme;
+                }
+            } catch (error) {
+                preference = 'system';
+            }
+
+            var resolvedTheme = preference;
+            if (preference === 'system') {
+                var prefersDark = window.matchMedia &&
+                    window.matchMedia('(prefers-color-scheme: dark)').matches;
+                resolvedTheme = prefersDark ? 'dark' : 'light';
+            }
+
+            document.documentElement.setAttribute('data-theme', resolvedTheme);
+            document.documentElement.setAttribute('data-theme-preference', preference);
+        }());
+    </script>
 
     <script src="script.js" defer></script>
 </head>
@@ -191,12 +218,90 @@
 
             </section>
 
-            <!-- Settings placeholder -->
-            <section class="settings-section" id="settings-section" aria-labelledby="settings-title" hidden>
+            <!-- Settings page. Theme, task preferences, export, import and clear-all are functional. -->
+            <section class="settings-section" id="settings-section" aria-labelledby="page-title" hidden>
 
-                <h2 id="settings-title">Settings</h2>
+                <p class="settings-notice" role="status">
+                    Theme options, task preferences, Export tasks, Import tasks and Clear all tasks are available now.
+                </p>
 
-                <p>Settings will be available in a later update. Task management options are not configurable yet.</p>
+                <section class="settings-card" aria-labelledby="appearance-title">
+                    <h2 id="appearance-title">Appearance</h2>
+                    <p class="settings-card-description">Choose how TaskFlow looks on this device.</p>
+
+                    <fieldset class="settings-fieldset">
+                        <legend>Theme</legend>
+
+                        <div class="settings-options">
+                            <label class="settings-option" for="theme-light">
+                                <input type="radio" id="theme-light" name="theme" value="light">
+                                <span>Light</span>
+                            </label>
+
+                            <label class="settings-option" for="theme-dark">
+                                <input type="radio" id="theme-dark" name="theme" value="dark">
+                                <span>Dark</span>
+                            </label>
+
+                            <label class="settings-option" for="theme-system">
+                                <input type="radio" id="theme-system" name="theme" value="system" checked>
+                                <span>System default</span>
+                            </label>
+                        </div>
+                    </fieldset>
+                </section>
+
+                <section class="settings-card" aria-labelledby="task-preferences-title">
+                    <h2 id="task-preferences-title">Task preferences</h2>
+                    <p class="settings-card-description">Choose the defaults used when creating and viewing tasks.</p>
+
+                    <div class="settings-fields">
+                        <div class="form-group">
+                            <label for="default-priority">Default task priority</label>
+                            <select id="default-priority" name="defaultPriority">
+                                <option value="low">Low</option>
+                                <option value="medium" selected>Medium</option>
+                                <option value="high">High</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="default-sort">Default sorting</label>
+                            <select id="default-sort" name="defaultSort">
+                                <option value="newest" selected>Newest first</option>
+                                <option value="oldest">Oldest first</option>
+                                <option value="due-date">Due date</option>
+                                <option value="priority">Priority</option>
+                                <option value="alphabetical">Alphabetical</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="settings-card" aria-labelledby="data-management-title">
+                    <h2 id="data-management-title">Data management</h2>
+                    <p class="settings-card-description">Export, import or remove the tasks stored in this browser.</p>
+
+                    <div class="settings-actions">
+                        <button type="button" class="btn btn-secondary" id="export-tasks-btn" aria-describedby="export-status">
+                            Export tasks
+                        </button>
+
+                        <button type="button" class="btn btn-secondary" id="import-tasks-btn" aria-describedby="import-status">
+                            Import tasks
+                        </button>
+
+                        <button type="button" class="btn btn-danger" id="clear-tasks-btn" aria-describedby="clear-status">
+                            Clear all tasks
+                        </button>
+                    </div>
+
+                    <input type="file" id="import-tasks-input" class="visually-hidden" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+
+                    <p id="export-status" class="settings-status" role="status" aria-live="polite"></p>
+                    <p id="import-status" class="settings-status" role="status" aria-live="polite"></p>
+                    <p id="clear-status" class="settings-status" role="status" aria-live="polite"></p>
+                </section>
 
             </section>
 
@@ -288,6 +393,37 @@
             </div>
 
         </form>
+
+    </dialog>
+
+    <!-- Clear all tasks confirmation -->
+    <dialog class="task-modal" id="clear-modal" aria-labelledby="clear-modal-title" aria-describedby="clear-modal-description">
+
+        <div class="modal-header">
+
+            <h2 id="clear-modal-title">Clear all tasks</h2>
+
+            <button type="button" class="modal-close" id="close-clear-modal-btn" aria-label="Close clear confirmation">
+                &times;
+            </button>
+
+        </div>
+
+        <p class="modal-description" id="clear-modal-description">
+            This permanently removes all tasks stored in TaskFlow. This action cannot be undone.
+        </p>
+
+        <div class="modal-actions">
+
+            <button type="button" class="btn btn-secondary" id="cancel-clear-btn">
+                Cancel
+            </button>
+
+            <button type="button" class="btn btn-danger" id="confirm-clear-btn">
+                Clear all tasks
+            </button>
+
+        </div>
 
     </dialog>
 
