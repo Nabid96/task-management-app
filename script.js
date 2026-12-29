@@ -2,7 +2,7 @@
 
 /* ========================================
    TaskFlow Application
-   Step 4.17: Final code cleanup and quality review
+   Step 5.7: Clear all tasks
 ======================================== */
 
 /*
@@ -54,6 +54,27 @@
     /* Consistent localStorage key used to persist the tasks array. */
     const TASKS_STORAGE_KEY = 'taskflow-tasks';
 
+    /* Separate localStorage key used to persist the theme preference. */
+    const THEME_STORAGE_KEY = 'taskflow-theme';
+
+    /* Supported theme preference values must match the Settings radios. */
+    const SUPPORTED_THEMES = ['light', 'dark', 'system'];
+
+    /* Used when no valid saved theme preference exists. */
+    const DEFAULT_THEME = 'system';
+
+    /* Separate localStorage key used to persist task preferences. */
+    const PREFERENCES_STORAGE_KEY = 'taskflow-preferences';
+
+    /* Supported sorting values must match the Settings and Sort by options. */
+    const SUPPORTED_SORT_OPTIONS = ['newest', 'oldest', 'due-date', 'priority', 'alphabetical'];
+
+    /* Used when no valid saved default priority exists. */
+    const DEFAULT_PRIORITY = 'medium';
+
+    /* Used when no valid saved default sorting exists. */
+    const DEFAULT_SORT = 'newest';
+
 
     /* ========================================
        2. Application State
@@ -85,6 +106,28 @@
      * focus can return to it when the dialog closes.
      */
     let lastFocusedElement = null;
+
+    /*
+     * Stores the control that opened the clear confirmation so
+     * keyboard focus can return to it when the dialog closes.
+     */
+    let lastClearFocusedElement = null;
+
+    /*
+     * Holds the active theme preference so System default can
+     * follow operating-system changes without overriding an
+     * explicit Light or Dark choice, including when saving fails.
+     */
+    let currentThemePreference = DEFAULT_THEME;
+
+    /*
+     * Holds the saved task preferences so Add task and the
+     * initial sort order can reuse them even if saving fails.
+     */
+    let taskPreferences = {
+        defaultPriority: DEFAULT_PRIORITY,
+        defaultSort: DEFAULT_SORT
+    };
 
 
     /* ========================================
@@ -120,6 +163,20 @@
         progressSection: null,
         tasksSection: null,
         settingsSection: null,
+        themeInputs: null,
+        defaultPriority: null,
+        defaultSort: null,
+        exportTasksButton: null,
+        exportStatus: null,
+        importTasksButton: null,
+        importTasksInput: null,
+        importStatus: null,
+        clearTasksButton: null,
+        clearStatus: null,
+        clearModal: null,
+        closeClearModalButton: null,
+        cancelClearButton: null,
+        confirmClearButton: null,
         totalTasks: null,
         pendingTasks: null,
         completedTasks: null,
@@ -182,6 +239,20 @@
         const progressSection = document.getElementById('progress-section');
         const tasksSection = document.getElementById('tasks-section');
         const settingsSection = document.getElementById('settings-section');
+        const themeInputs = document.querySelectorAll('input[name="theme"]');
+        const defaultPriority = document.getElementById('default-priority');
+        const defaultSort = document.getElementById('default-sort');
+        const exportTasksButton = document.getElementById('export-tasks-btn');
+        const exportStatus = document.getElementById('export-status');
+        const importTasksButton = document.getElementById('import-tasks-btn');
+        const importTasksInput = document.getElementById('import-tasks-input');
+        const importStatus = document.getElementById('import-status');
+        const clearTasksButton = document.getElementById('clear-tasks-btn');
+        const clearStatus = document.getElementById('clear-status');
+        const clearModal = document.getElementById('clear-modal');
+        const closeClearModalButton = document.getElementById('close-clear-modal-btn');
+        const cancelClearButton = document.getElementById('cancel-clear-btn');
+        const confirmClearButton = document.getElementById('confirm-clear-btn');
 
         /* Task modal */
         const taskModal = document.getElementById('task-modal');
@@ -219,6 +290,20 @@
             { selector: '#progress-section', element: progressSection },
             { selector: '#tasks-section', element: tasksSection },
             { selector: '#settings-section', element: settingsSection },
+            { selector: 'input[name="theme"]', element: themeInputs, isCollection: true },
+            { selector: '#default-priority', element: defaultPriority },
+            { selector: '#default-sort', element: defaultSort },
+            { selector: '#export-tasks-btn', element: exportTasksButton },
+            { selector: '#export-status', element: exportStatus },
+            { selector: '#import-tasks-btn', element: importTasksButton },
+            { selector: '#import-tasks-input', element: importTasksInput },
+            { selector: '#import-status', element: importStatus },
+            { selector: '#clear-tasks-btn', element: clearTasksButton },
+            { selector: '#clear-status', element: clearStatus },
+            { selector: '#clear-modal', element: clearModal },
+            { selector: '#close-clear-modal-btn', element: closeClearModalButton },
+            { selector: '#cancel-clear-btn', element: cancelClearButton },
+            { selector: '#confirm-clear-btn', element: confirmClearButton },
             { selector: '#task-modal', element: taskModal },
             { selector: '#modal-title', element: modalTitle },
             { selector: '#close-modal-btn', element: closeModalButton },
@@ -261,6 +346,20 @@
             progressSection,
             tasksSection,
             settingsSection,
+            themeInputs,
+            defaultPriority,
+            defaultSort,
+            exportTasksButton,
+            exportStatus,
+            importTasksButton,
+            importTasksInput,
+            importStatus,
+            clearTasksButton,
+            clearStatus,
+            clearModal,
+            closeClearModalButton,
+            cancelClearButton,
+            confirmClearButton,
             totalTasks,
             pendingTasks,
             completedTasks,
@@ -276,6 +375,19 @@
          * the persisted data.
          */
         loadTasks();
+
+        /*
+         * Theme is applied as early as possible in the document head.
+         * This step restores the saved preference, synchronises the
+         * Settings radios and starts listening for system changes.
+         */
+        initialiseTheme();
+
+        /*
+         * Restore saved task preferences before the first render
+         * so Add task and the task list start from those defaults.
+         */
+        initialiseTaskPreferences();
 
         registerEventListeners();
         setActiveView(appState.activeView);
@@ -341,6 +453,31 @@
         dom.navButtons.forEach((button) => {
             button.addEventListener('click', handleNavClick);
         });
+
+        /* Apply and save the selected appearance preference. */
+        dom.themeInputs.forEach((input) => {
+            input.addEventListener('change', handleThemeInputChange);
+        });
+
+        /* Save and apply the default task priority and sorting preferences. */
+        dom.defaultPriority.addEventListener('change', handleDefaultPriorityChange);
+        dom.defaultSort.addEventListener('change', handleDefaultSortChange);
+
+        /* Download every stored task as a JSON file. */
+        dom.exportTasksButton.addEventListener('click', handleExportTasksClick);
+
+        /* Open the JSON file picker and import validated tasks. */
+        dom.importTasksButton.addEventListener('click', handleImportTasksClick);
+        dom.importTasksInput.addEventListener('change', handleImportFileChange);
+        dom.importTasksInput.addEventListener('cancel', handleImportFileCancel);
+
+        /* Confirm before permanently removing every stored task. */
+        dom.clearTasksButton.addEventListener('click', handleClearTasksClick);
+        dom.closeClearModalButton.addEventListener('click', closeClearModal);
+        dom.cancelClearButton.addEventListener('click', closeClearModal);
+        dom.confirmClearButton.addEventListener('click', confirmClearAllTasks);
+        dom.clearModal.addEventListener('keydown', handleClearModalKeydown);
+        dom.clearModal.addEventListener('close', handleClearModalClose);
     }
 
 
@@ -512,14 +649,14 @@
     }
 
     /**
-     * Clears the task form and restores the default Medium priority.
+     * Clears the task form and restores the saved default priority.
      */
     function resetTaskForm() {
         dom.taskForm.reset();
         dom.taskId.value = '';
         dom.taskTitle.value = '';
         dom.taskDescription.value = '';
-        dom.taskPriority.value = 'medium';
+        dom.taskPriority.value = taskPreferences.defaultPriority;
         dom.taskDueDate.value = '';
         clearFormValidation();
     }
@@ -1496,7 +1633,7 @@
         if (view === 'settings') {
             return {
                 title: 'Settings',
-                description: 'Application settings will appear here.'
+                description: 'Review appearance, task preferences and data options. All Settings features are available now.'
             };
         }
 
@@ -1692,7 +1829,881 @@
 
 
     /* ========================================
-       20. Local Storage
+       20. Theme
+    ======================================== */
+
+    /**
+     * Restores the saved theme, synchronises the Settings radios
+     * and listens for operating-system colour-scheme changes.
+     */
+    function initialiseTheme() {
+        currentThemePreference = getStoredThemePreference();
+
+        applyThemePreference(currentThemePreference);
+        syncThemeControls(currentThemePreference);
+        watchSystemThemeChanges();
+    }
+
+    /**
+     * Applies the theme chosen in Settings and saves that preference.
+     *
+     * @param {Event} event - The radio change event.
+     */
+    function handleThemeInputChange(event) {
+        const preference = event.target.value;
+
+        if (!isSupportedTheme(preference)) {
+            syncThemeControls(currentThemePreference);
+            return;
+        }
+
+        currentThemePreference = preference;
+        applyThemePreference(preference);
+        saveThemePreference(preference);
+        syncThemeControls(preference);
+    }
+
+    /**
+     * Re-applies System default when the operating system theme changes.
+     * Explicit Light or Dark preferences are left unchanged.
+     */
+    function handleSystemThemeChange() {
+        if (currentThemePreference === 'system') {
+            applyThemePreference('system');
+        }
+    }
+
+    /**
+     * Reads the saved theme preference.
+     * Missing, invalid or inaccessible values fall back to System default.
+     *
+     * @returns {'light'|'dark'|'system'} The theme preference to use.
+     */
+    function getStoredThemePreference() {
+        try {
+            const storedValue = localStorage.getItem(THEME_STORAGE_KEY);
+
+            if (isSupportedTheme(storedValue)) {
+                return storedValue;
+            }
+        } catch (error) {
+            console.error('TaskFlow could not read the saved theme. Using System default.', error);
+        }
+
+        return DEFAULT_THEME;
+    }
+
+    /**
+     * Saves the selected theme preference without touching task storage.
+     *
+     * @param {'light'|'dark'|'system'} preference - The theme preference to save.
+     * @returns {boolean} True when the preference was saved successfully.
+     */
+    function saveThemePreference(preference) {
+        try {
+            localStorage.setItem(THEME_STORAGE_KEY, preference);
+            return true;
+        } catch (error) {
+            console.error('TaskFlow could not save the theme preference.', error);
+            return false;
+        }
+    }
+
+    /**
+     * Applies the resolved light or dark theme to the document.
+     *
+     * @param {'light'|'dark'|'system'} preference - The selected theme preference.
+     */
+    function applyThemePreference(preference) {
+        const resolvedTheme = resolveTheme(preference);
+
+        document.documentElement.setAttribute('data-theme', resolvedTheme);
+        document.documentElement.setAttribute('data-theme-preference', preference);
+    }
+
+    /**
+     * Converts a theme preference into the light or dark theme to display.
+     *
+     * @param {'light'|'dark'|'system'} preference - The selected theme preference.
+     * @returns {'light'|'dark'} The theme that should be shown.
+     */
+    function resolveTheme(preference) {
+        if (preference === 'light' || preference === 'dark') {
+            return preference;
+        }
+
+        return getSystemTheme();
+    }
+
+    /**
+     * Detects the operating system colour scheme.
+     *
+     * @returns {'light'|'dark'} The current system theme.
+     */
+    function getSystemTheme() {
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            return 'dark';
+        }
+
+        return 'light';
+    }
+
+    /**
+     * Checks the Settings radio that matches the saved theme preference.
+     *
+     * @param {'light'|'dark'|'system'} preference - The theme preference to show as selected.
+     */
+    function syncThemeControls(preference) {
+        if (!dom.themeInputs) {
+            return;
+        }
+
+        dom.themeInputs.forEach((input) => {
+            input.checked = input.value === preference;
+        });
+    }
+
+    /**
+     * Listens for operating-system theme changes when the browser supports it.
+     */
+    function watchSystemThemeChanges() {
+        if (!window.matchMedia) {
+            return;
+        }
+
+        const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+        if (typeof mediaQuery.addEventListener === 'function') {
+            mediaQuery.addEventListener('change', handleSystemThemeChange);
+            return;
+        }
+
+        if (typeof mediaQuery.addListener === 'function') {
+            mediaQuery.addListener(handleSystemThemeChange);
+        }
+    }
+
+    /**
+     * Checks whether a value is a supported theme preference.
+     *
+     * @param {*} value - The value to check.
+     * @returns {boolean} True when the value is light, dark or system.
+     */
+    function isSupportedTheme(value) {
+        return SUPPORTED_THEMES.indexOf(value) !== -1;
+    }
+
+
+    /* ========================================
+       21. Task Preferences
+    ======================================== */
+
+    /**
+     * Restores saved task preferences, synchronises the Settings
+     * dropdowns and applies the default sorting to the task list.
+     */
+    function initialiseTaskPreferences() {
+        taskPreferences = getStoredTaskPreferences();
+        syncPreferenceControls();
+        applyDefaultSort();
+    }
+
+    /**
+     * Saves the selected default priority without changing existing tasks.
+     */
+    function handleDefaultPriorityChange() {
+        const selectedPriority = dom.defaultPriority.value;
+
+        if (!isSupportedPriority(selectedPriority)) {
+            syncPreferenceControls();
+            return;
+        }
+
+        taskPreferences.defaultPriority = selectedPriority;
+        saveTaskPreferences();
+        syncPreferenceControls();
+    }
+
+    /**
+     * Saves the selected default sorting and applies it immediately.
+     * The dashboard Sort by control is updated to match the new default.
+     */
+    function handleDefaultSortChange() {
+        const selectedSort = dom.defaultSort.value;
+
+        if (!isSupportedSortOption(selectedSort)) {
+            syncPreferenceControls();
+            return;
+        }
+
+        taskPreferences.defaultSort = selectedSort;
+        saveTaskPreferences();
+        syncPreferenceControls();
+        applyDefaultSort();
+        renderTasks();
+    }
+
+    /**
+     * Reads saved task preferences from localStorage.
+     * Missing, invalid or inaccessible values fall back to Medium and Newest first.
+     *
+     * @returns {{defaultPriority: string, defaultSort: string}} Validated preferences.
+     */
+    function getStoredTaskPreferences() {
+        const fallbackPreferences = {
+            defaultPriority: DEFAULT_PRIORITY,
+            defaultSort: DEFAULT_SORT
+        };
+
+        try {
+            const storedValue = localStorage.getItem(PREFERENCES_STORAGE_KEY);
+
+            if (storedValue === null || storedValue === '') {
+                return fallbackPreferences;
+            }
+
+            return getValidStoredPreferences(JSON.parse(storedValue));
+        } catch (error) {
+            console.error('TaskFlow could not load saved preferences. Using the default values.', error);
+            return fallbackPreferences;
+        }
+    }
+
+    /**
+     * Converts parsed preference data into a valid preference object.
+     * Invalid fields fall back independently so one bad value does not
+     * discard the other saved preference.
+     *
+     * @param {*} parsedValue - The value returned by JSON.parse().
+     * @returns {{defaultPriority: string, defaultSort: string}} Validated preferences.
+     */
+    function getValidStoredPreferences(parsedValue) {
+        const preferences = {
+            defaultPriority: DEFAULT_PRIORITY,
+            defaultSort: DEFAULT_SORT
+        };
+
+        if (!parsedValue || typeof parsedValue !== 'object' || Array.isArray(parsedValue)) {
+            console.error('TaskFlow ignored saved preferences because they were not a preference object.');
+            return preferences;
+        }
+
+        if (isSupportedPriority(parsedValue.defaultPriority)) {
+            preferences.defaultPriority = parsedValue.defaultPriority;
+        } else if (typeof parsedValue.defaultPriority !== 'undefined') {
+            console.warn('TaskFlow ignored an invalid saved default priority.');
+        }
+
+        if (isSupportedSortOption(parsedValue.defaultSort)) {
+            preferences.defaultSort = parsedValue.defaultSort;
+        } else if (typeof parsedValue.defaultSort !== 'undefined') {
+            console.warn('TaskFlow ignored an invalid saved default sorting option.');
+        }
+
+        return preferences;
+    }
+
+    /**
+     * Saves the current task preferences without touching task or theme storage.
+     *
+     * @returns {boolean} True when the preferences were saved successfully.
+     */
+    function saveTaskPreferences() {
+        try {
+            localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify({
+                defaultPriority: taskPreferences.defaultPriority,
+                defaultSort: taskPreferences.defaultSort
+            }));
+            return true;
+        } catch (error) {
+            console.error('TaskFlow could not save task preferences.', error);
+            return false;
+        }
+    }
+
+    /**
+     * Updates the Settings dropdowns so they match the saved preferences.
+     */
+    function syncPreferenceControls() {
+        if (dom.defaultPriority) {
+            dom.defaultPriority.value = taskPreferences.defaultPriority;
+        }
+
+        if (dom.defaultSort) {
+            dom.defaultSort.value = taskPreferences.defaultSort;
+        }
+    }
+
+    /**
+     * Applies the saved default sorting to the current view.
+     * Temporary Sort by changes are left in place until this is called again.
+     */
+    function applyDefaultSort() {
+        appState.sortOption = taskPreferences.defaultSort;
+
+        if (dom.taskSort) {
+            dom.taskSort.value = taskPreferences.defaultSort;
+        }
+    }
+
+    /**
+     * Checks whether a value is a supported task priority.
+     *
+     * @param {*} value - The value to check.
+     * @returns {boolean} True when the value is low, medium or high.
+     */
+    function isSupportedPriority(value) {
+        return SUPPORTED_PRIORITIES.indexOf(value) !== -1;
+    }
+
+    /**
+     * Checks whether a value is a supported sorting option.
+     *
+     * @param {*} value - The value to check.
+     * @returns {boolean} True when the value is a supported sort option.
+     */
+    function isSupportedSortOption(value) {
+        return SUPPORTED_SORT_OPTIONS.indexOf(value) !== -1;
+    }
+
+
+    /* ========================================
+       22. Task Export
+    ======================================== */
+
+    /**
+     * Starts a JSON download of every task.
+     * Search, filters, sorting and the active view are ignored so
+     * the exported file always contains the full task list.
+     */
+    function handleExportTasksClick() {
+        try {
+            const exportableTasks = getExportableTasks();
+            const jsonText = JSON.stringify(exportableTasks, null, 2);
+            const fileName = getExportFileName();
+
+            downloadJsonFile(jsonText, fileName);
+            showExportStatus(getExportSuccessMessage(exportableTasks.length), false);
+        } catch (error) {
+            console.error('TaskFlow could not export tasks.', error);
+            showExportStatus('TaskFlow could not start a JSON download of your tasks.', true);
+        }
+    }
+
+    /**
+     * Copies every stored task into a new array for export.
+     * The original tasks, preferences, theme and localStorage stay unchanged.
+     *
+     * @returns {Task[]} A full copy of the current tasks.
+     */
+    function getExportableTasks() {
+        return tasks.map((task) => {
+            return {
+                id: task.id,
+                title: task.title,
+                description: task.description,
+                priority: task.priority,
+                dueDate: task.dueDate,
+                completed: task.completed,
+                createdAt: task.createdAt
+            };
+        });
+    }
+
+    /**
+     * Builds the export filename from the local calendar date.
+     *
+     * @returns {string} A filename such as taskflow-tasks-2026-12-29.json.
+     */
+    function getExportFileName() {
+        return 'taskflow-tasks-' + getTodayDateString() + '.json';
+    }
+
+    /**
+     * Creates a readable success message for the export status region.
+     * The message confirms that a download started and does not claim
+     * that the file was saved to disk.
+     *
+     * @param {number} taskCount - The number of exported tasks.
+     * @returns {string} The status message to announce.
+     */
+    function getExportSuccessMessage(taskCount) {
+        if (taskCount === 0) {
+            return 'A JSON download of an empty task list has started. Check your browser downloads.';
+        }
+
+        if (taskCount === 1) {
+            return 'A JSON download of 1 task has started. Check your browser downloads.';
+        }
+
+        return 'A JSON download of ' + taskCount + ' tasks has started. Check your browser downloads.';
+    }
+
+    /**
+     * Downloads JSON text using a Blob and a temporary object URL.
+     * The object URL is revoked after the download has been initiated.
+     *
+     * @param {string} jsonText - The formatted JSON content.
+     * @param {string} fileName - The download filename.
+     */
+    function downloadJsonFile(jsonText, fileName) {
+        const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+        let objectUrl = null;
+        let downloadLink = null;
+
+        try {
+            objectUrl = URL.createObjectURL(blob);
+
+            downloadLink = document.createElement('a');
+            downloadLink.href = objectUrl;
+            downloadLink.download = fileName;
+            downloadLink.rel = 'noopener';
+
+            document.body.appendChild(downloadLink);
+            downloadLink.click();
+        } finally {
+            if (downloadLink && downloadLink.parentNode) {
+                downloadLink.parentNode.removeChild(downloadLink);
+            }
+
+            revokeObjectUrlSafely(objectUrl);
+        }
+    }
+
+    /**
+     * Revokes a temporary object URL without interrupting the rest of the app.
+     * A short delay lets the browser start the download first.
+     *
+     * @param {string|null} objectUrl - The object URL to revoke.
+     */
+    function revokeObjectUrlSafely(objectUrl) {
+        if (!objectUrl) {
+            return;
+        }
+
+        window.setTimeout(() => {
+            try {
+                URL.revokeObjectURL(objectUrl);
+            } catch (error) {
+                console.error('TaskFlow could not revoke the export download URL.', error);
+            }
+        }, 0);
+    }
+
+    /**
+     * Updates the accessible export status message in Settings.
+     *
+     * @param {string} message - The status text to display.
+     * @param {boolean} isError - True when the export failed.
+     */
+    function showExportStatus(message, isError) {
+        if (!dom.exportStatus) {
+            return;
+        }
+
+        dom.exportStatus.textContent = message;
+        dom.exportStatus.classList.toggle('is-error', isError);
+        dom.exportStatus.classList.toggle('is-success', !isError);
+    }
+
+
+    /* ========================================
+       23. Task Import
+    ======================================== */
+
+    /**
+     * Opens the hidden file picker so the user can choose a TaskFlow JSON file.
+     * The input is cleared first so the same file can be selected again.
+     */
+    function handleImportTasksClick() {
+        dom.importTasksInput.value = '';
+        dom.importTasksInput.click();
+    }
+
+    /**
+     * Leaves existing data unchanged when the file dialog is cancelled.
+     */
+    function handleImportFileCancel() {
+        resetImportFileInput();
+    }
+
+    /**
+     * Reads the selected JSON file after the user confirms a choice.
+     * Cancelling the dialog produces an empty file list and changes nothing.
+     */
+    function handleImportFileChange() {
+        const selectedFile = dom.importTasksInput.files && dom.importTasksInput.files[0];
+
+        if (!selectedFile) {
+            resetImportFileInput();
+            return;
+        }
+
+        readImportFile(selectedFile);
+    }
+
+    /**
+     * Clears the file input so another import can reuse the same filename.
+     */
+    function resetImportFileInput() {
+        dom.importTasksInput.value = '';
+    }
+
+    /**
+     * Reads the selected file as text and starts validation.
+     * Existing tasks stay unchanged until the whole file has been validated.
+     *
+     * @param {File} selectedFile - The JSON file chosen by the user.
+     */
+    function readImportFile(selectedFile) {
+        if (typeof FileReader !== 'function') {
+            showImportStatus('TaskFlow could not read the selected file in this browser.', true);
+            resetImportFileInput();
+            return;
+        }
+
+        const reader = new FileReader();
+
+        reader.onload = function () {
+            try {
+                importTasksFromJsonText(String(reader.result || ''));
+            } catch (error) {
+                console.error('TaskFlow could not import tasks.', error);
+                showImportStatus('TaskFlow could not import tasks from the selected file.', true);
+            } finally {
+                resetImportFileInput();
+            }
+        };
+
+        reader.onerror = function () {
+            console.error('TaskFlow could not read the selected import file.');
+            showImportStatus('TaskFlow could not read the selected file.', true);
+            resetImportFileInput();
+        };
+
+        reader.readAsText(selectedFile);
+    }
+
+    /**
+     * Parses, validates and merges tasks from JSON text.
+     * Invalid files are rejected before any existing task is changed.
+     *
+     * @param {string} jsonText - The raw contents of the selected file.
+     */
+    function importTasksFromJsonText(jsonText) {
+        let parsedValue;
+
+        try {
+            parsedValue = JSON.parse(jsonText);
+        } catch (error) {
+            console.error('TaskFlow rejected the import file because it was not valid JSON.', error);
+            showImportStatus('The selected file is not valid JSON. Existing tasks were not changed.', true);
+            return;
+        }
+
+        const importedTasks = getValidImportedTasks(parsedValue);
+
+        if (!importedTasks) {
+            showImportStatus('The selected file does not contain a valid TaskFlow task list. Existing tasks were not changed.', true);
+            return;
+        }
+
+        mergeImportedTasks(importedTasks);
+    }
+
+    /**
+     * Validates the entire imported task list against the TaskFlow schema.
+     * Duplicate IDs inside the file are treated as an invalid structure.
+     *
+     * @param {*} parsedValue - The value returned by JSON.parse().
+     * @returns {Task[]|null} Valid tasks, or null when the file must be rejected.
+     */
+    function getValidImportedTasks(parsedValue) {
+        if (!Array.isArray(parsedValue)) {
+            console.error('TaskFlow rejected the import file because it was not a task list.');
+            return null;
+        }
+
+        const importedTasks = [];
+        const seenIds = {};
+
+        for (let index = 0; index < parsedValue.length; index += 1) {
+            const task = createTaskFromStoredData(parsedValue[index]);
+
+            if (!task) {
+                console.error('TaskFlow rejected the import file because a task at index ' + index + ' was invalid.');
+                return null;
+            }
+
+            if (seenIds[task.id]) {
+                console.error('TaskFlow rejected the import file because it contained a duplicate task ID: ' + task.id);
+                return null;
+            }
+
+            seenIds[task.id] = true;
+            importedTasks.push(task);
+        }
+
+        return importedTasks;
+    }
+
+    /**
+     * Merges validated imported tasks with the current list.
+     * Existing tasks are never overwritten. Duplicate IDs are skipped.
+     * If saving fails, the in-memory list is restored so existing tasks are kept.
+     *
+     * @param {Task[]} importedTasks - Fully validated tasks from the import file.
+     */
+    function mergeImportedTasks(importedTasks) {
+        const previousTasks = tasks.slice();
+        const existingIds = {};
+        let importedCount = 0;
+        let skippedCount = 0;
+
+        previousTasks.forEach((task) => {
+            existingIds[task.id] = true;
+        });
+
+        importedTasks.forEach((task) => {
+            if (existingIds[task.id]) {
+                skippedCount += 1;
+                return;
+            }
+
+            existingIds[task.id] = true;
+            tasks.push(task);
+            importedCount += 1;
+        });
+
+        if (importedCount === 0) {
+            showImportStatus(getImportSuccessMessage(importedCount, skippedCount, importedTasks.length), false);
+            return;
+        }
+
+        if (!saveImportedTasks()) {
+            tasks.length = 0;
+            previousTasks.forEach((task) => {
+                tasks.push(task);
+            });
+            renderTasks();
+            showImportStatus('TaskFlow could not save the imported tasks. Existing tasks were kept.', true);
+            return;
+        }
+
+        renderTasks();
+        showImportStatus(getImportSuccessMessage(importedCount, skippedCount, importedTasks.length), false);
+    }
+
+    /**
+     * Saves imported tasks without using the generic task-save alert.
+     * A failed write leaves localStorage unchanged.
+     *
+     * @returns {boolean} True when the merged task list was saved.
+     */
+    function saveImportedTasks() {
+        try {
+            if (!isLocalStorageAvailable()) {
+                console.error('TaskFlow could not access local storage while importing tasks.');
+                return false;
+            }
+
+            localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks));
+            return true;
+        } catch (error) {
+            console.error('TaskFlow could not save imported tasks to local storage.', error);
+            return false;
+        }
+    }
+
+    /**
+     * Builds an accessible import result message.
+     *
+     * @param {number} importedCount - The number of tasks added.
+     * @param {number} skippedCount - The number of duplicate IDs skipped.
+     * @param {number} fileCount - The number of valid tasks in the file.
+     * @returns {string} The status message to announce.
+     */
+    function getImportSuccessMessage(importedCount, skippedCount, fileCount) {
+        if (fileCount === 0) {
+            return 'The selected file contained no tasks. Existing tasks were not changed.';
+        }
+
+        let message = importedCount === 1
+            ? 'Imported 1 task.'
+            : 'Imported ' + importedCount + ' tasks.';
+
+        if (skippedCount === 1) {
+            message += ' Skipped 1 task with a duplicate ID.';
+        } else if (skippedCount > 1) {
+            message += ' Skipped ' + skippedCount + ' tasks with duplicate IDs.';
+        }
+
+        return message;
+    }
+
+    /**
+     * Updates the accessible import status message in Settings.
+     *
+     * @param {string} message - The status text to display.
+     * @param {boolean} isError - True when the import failed.
+     */
+    function showImportStatus(message, isError) {
+        if (!dom.importStatus) {
+            return;
+        }
+
+        dom.importStatus.textContent = message;
+        dom.importStatus.classList.toggle('is-error', isError);
+        dom.importStatus.classList.toggle('is-success', !isError);
+    }
+
+
+    /* ========================================
+       24. Clear All Tasks
+    ======================================== */
+
+    /**
+     * Starts the clear-all flow.
+     * An empty task list is reported immediately. Otherwise a
+     * confirmation dialog is shown before any tasks are removed.
+     */
+    function handleClearTasksClick() {
+        if (tasks.length === 0) {
+            showClearStatus('There are no tasks to clear.', false);
+            return;
+        }
+
+        openClearModal();
+    }
+
+    /**
+     * Opens the confirmation dialog and moves focus to Cancel.
+     * Cancel is focused first so a destructive action is not the default.
+     */
+    function openClearModal() {
+        lastClearFocusedElement = document.activeElement;
+
+        if (!dom.clearModal.open) {
+            dom.clearModal.showModal();
+        }
+
+        dom.cancelClearButton.focus();
+    }
+
+    /**
+     * Closes the confirmation dialog without changing any tasks.
+     */
+    function closeClearModal() {
+        if (dom.clearModal.open) {
+            dom.clearModal.close();
+        }
+    }
+
+    /**
+     * Closes the confirmation dialog when Escape is pressed.
+     *
+     * @param {KeyboardEvent} event - The dialog keydown event.
+     */
+    function handleClearModalKeydown(event) {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeClearModal();
+        }
+    }
+
+    /**
+     * Restores focus after the confirmation dialog closes,
+     * including when it is dismissed with Escape.
+     */
+    function handleClearModalClose() {
+        restoreFocusAfterClearModalClose();
+        lastClearFocusedElement = null;
+    }
+
+    /**
+     * Returns keyboard focus to the Clear all tasks button.
+     */
+    function restoreFocusAfterClearModalClose() {
+        if (
+            lastClearFocusedElement &&
+            document.contains(lastClearFocusedElement) &&
+            typeof lastClearFocusedElement.focus === 'function'
+        ) {
+            lastClearFocusedElement.focus();
+            return;
+        }
+
+        if (dom.clearTasksButton) {
+            dom.clearTasksButton.focus();
+        }
+    }
+
+    /**
+     * Removes every task after the user confirms.
+     * Only task storage is updated. Theme and preferences stay unchanged.
+     * If saving fails, the previous tasks are restored and no success
+     * message is shown.
+     */
+    function confirmClearAllTasks() {
+        const previousTasks = tasks.slice();
+
+        tasks.length = 0;
+
+        if (!saveClearedTasks()) {
+            previousTasks.forEach((task) => {
+                tasks.push(task);
+            });
+            renderTasks();
+            closeClearModal();
+            showClearStatus('TaskFlow could not clear your tasks. Existing tasks were kept.', true);
+            return;
+        }
+
+        renderTasks();
+        closeClearModal();
+        showClearStatus('All tasks have been cleared.', false);
+    }
+
+    /**
+     * Saves the emptied task list without using the generic task-save alert.
+     * A failed write leaves localStorage unchanged.
+     *
+     * @returns {boolean} True when the empty task list was saved.
+     */
+    function saveClearedTasks() {
+        try {
+            if (!isLocalStorageAvailable()) {
+                console.error('TaskFlow could not access local storage while clearing tasks.');
+                return false;
+            }
+
+            localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks));
+            return true;
+        } catch (error) {
+            console.error('TaskFlow could not save the cleared task list to local storage.', error);
+            return false;
+        }
+    }
+
+    /**
+     * Updates the accessible clear-all status message in Settings.
+     *
+     * @param {string} message - The status text to display.
+     * @param {boolean} isError - True when clearing failed.
+     */
+    function showClearStatus(message, isError) {
+        if (!dom.clearStatus) {
+            return;
+        }
+
+        dom.clearStatus.textContent = message;
+        dom.clearStatus.classList.toggle('is-error', isError);
+        dom.clearStatus.classList.toggle('is-success', !isError);
+    }
+
+
+    /* ========================================
+       25. Local Storage
     ======================================== */
 
     /**
