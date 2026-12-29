@@ -77,7 +77,7 @@
 
                 <div class="header-content">
                     <h1 id="page-title">Dashboard</h1>
-                    <p>Organise your tasks and stay productive.</p>
+                    <p id="page-description">Organise your tasks and stay productive.</p>
                 </div>
 
                 <button type="button" class="btn btn-primary" id="add-task-btn">
@@ -86,7 +86,7 @@
             </header>
 
             <!-- Task statistics -->
-            <section class="stats-section" aria-label="Task statistics">
+            <section class="stats-section" id="stats-section" aria-label="Task statistics">
 
                 <div class="stat-card">
                     <h2 class="stat-title">Total tasks</h2>
@@ -112,7 +112,7 @@
 
 
             <!-- Completion progress -->
-            <section class="progress-section" aria-labelledby="progress-title">
+            <section class="progress-section" id="progress-section" aria-labelledby="progress-title">
 
                 <div class="progress-header">
                     <h2 id="progress-title">Completion progress</h2>
@@ -132,7 +132,7 @@
 
 
             <!-- Task management -->
-            <section class="tasks-section" aria-labelledby="tasks-title">
+            <section class="tasks-section" id="tasks-section" aria-labelledby="tasks-title">
 
                 <h2 id="tasks-title">My tasks</h2>
 
@@ -188,6 +188,15 @@
                     <p>Add your first task to get started.</p>
 
                 </div>
+
+            </section>
+
+            <!-- Settings placeholder -->
+            <section class="settings-section" id="settings-section" aria-labelledby="settings-title" hidden>
+
+                <h2 id="settings-title">Settings</h2>
+
+                <p>Settings will be available in a later update. Task management options are not configurable yet.</p>
 
             </section>
 
