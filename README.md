@@ -16,6 +16,57 @@ TaskFlow helps users organise daily work in the browser. It provides a dashboard
 
 The application is a front-end project built with HTML, CSS and JavaScript. Task data is stored locally in the user's browser through `localStorage` and is not synchronised across devices or browsers.
 
+## Screenshots
+
+### Desktop dashboard
+
+The desktop dashboard is the main TaskFlow workspace. It shows navigation, task statistics, completion progress and the current task list.
+
+![TaskFlow desktop dashboard in light mode, showing task statistics, completion progress and the task list](docs/screenshots/dashboard-light.png)
+
+*Desktop dashboard in light mode.*
+
+![TaskFlow desktop dashboard in dark mode, showing the same statistics, progress and task list](docs/screenshots/dashboard-dark.png)
+
+*Desktop dashboard in dark mode.*
+
+### Responsive layouts
+
+The tablet and mobile layouts keep the same task information while adapting navigation, statistics and controls to smaller screens.
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="40%">
+      <img src="docs/screenshots/dashboard-tablet.png" alt="TaskFlow dashboard on a tablet viewport with stacked statistics and a compact navigation bar" width="280" />
+      <p><em>Tablet dashboard</em></p>
+    </td>
+    <td align="center" valign="top" width="30%">
+      <img src="docs/screenshots/dashboard-mobile.png" alt="TaskFlow dashboard on a mobile viewport with a stacked layout and full-width Add task button" width="170" />
+      <p><em>Mobile dashboard</em></p>
+    </td>
+    <td align="center" valign="top" width="30%">
+      <img src="docs/screenshots/tasks-mobile.png" alt="TaskFlow All tasks view on a mobile viewport showing search, filters and a task card" width="170" />
+      <p><em>Mobile task list</em></p>
+    </td>
+  </tr>
+</table>
+
+### Add task
+
+The Add task dialog collects the title, description, priority and due date before a task is saved.
+
+![TaskFlow Add new task dialog with title, description, priority and due date fields](docs/screenshots/add-task.png)
+
+*Add task dialog on the desktop dashboard.*
+
+### Settings
+
+The Settings view includes theme options, default task preferences and data management tools for export, import and clearing tasks.
+
+![TaskFlow Settings view showing appearance, task preferences and data management controls](docs/screenshots/settings.png)
+
+*Settings view with theme, preference and data management options.*
+
 ## Implemented features
 
 - Dashboard statistics and completion progress
@@ -188,6 +239,15 @@ task-management-app/
 │   └── workflows/
 │       ├── ci.yml
 │       └── deploy.yml
+├── docs/
+│   └── screenshots/
+│       ├── add-task.png
+│       ├── dashboard-dark.png
+│       ├── dashboard-light.png
+│       ├── dashboard-mobile.png
+│       ├── dashboard-tablet.png
+│       ├── settings.png
+│       └── tasks-mobile.png
 ├── scripts/
 │   └── e2e-http-server.mjs
 ├── tests/
