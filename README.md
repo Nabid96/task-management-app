@@ -1,6 +1,6 @@
 # TaskFlow
 
-[![CI](https://github.com/Nabid96/task-management-app/actions/workflows/ci.yml/badge.svg?branch=feature%2Fautomated-testing)](https://github.com/Nabid96/task-management-app/actions/workflows/ci.yml)
+[![CI](https://github.com/Nabid96/task-management-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Nabid96/task-management-app/actions/workflows/ci.yml)
 
 A responsive task management application built with vanilla JavaScript.
 
@@ -48,10 +48,7 @@ The application is a front-end project built with HTML, CSS and JavaScript. Task
 ```bash
 git clone https://github.com/Nabid96/task-management-app.git
 cd task-management-app
-git checkout feature/automated-testing
 ```
-
-The automated testing work currently lives on `feature/automated-testing`. The default branch is `main`.
 
 ### Install dependencies
 
@@ -135,7 +132,7 @@ On each run it:
 
 The Playwright HTML report is uploaded as a downloadable artifact when it exists. If tests fail, screenshots and traces from `test-results/` are uploaded as well.
 
-The CI badge above reports the latest workflow result on `feature/automated-testing`, which is the branch that currently contains the workflow. The default `main` branch does not yet include this workflow.
+The CI badge above reports the latest workflow result on `main`. GitHub Actions CI has passed on `main` after the automated testing merge, with all 172 automated tests passing.
 
 ## Responsive design and accessibility
 
