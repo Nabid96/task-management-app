@@ -7,6 +7,14 @@ dist/
 # Test coverage
 coverage/
 
+# Generated testing reports
+html/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+.vitest/
+
 # Environment variables
 .env
 .env.*
