@@ -1,0 +1,149 @@
+name: Deploy to GitHub Pages
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Prepare Pages artifact
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      current: ${{ steps.freshness.outputs.current }}
+    steps:
+      - name: Check out the successfully tested commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Confirm the checked-out commit matches the tested commit
+        env:
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          checked_out_sha="$(git rev-parse HEAD)"
+          if [ "$checked_out_sha" != "$TESTED_SHA" ]; then
+            echo "Checked-out commit $checked_out_sha does not match tested commit $TESTED_SHA."
+            exit 1
+          fi
+          echo "Checked out tested commit $TESTED_SHA."
+
+      - name: Check whether the tested commit is still the latest main commit
+        id: freshness
+        env:
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          latest_main_sha="$(gh api "repos/${REPOSITORY}/commits/main" --jq .sha)"
+          if [ -z "$latest_main_sha" ]; then
+            echo "Unable to resolve the latest remote main SHA."
+            exit 1
+          fi
+          echo "Tested commit: $TESTED_SHA"
+          echo "Latest remote main: $latest_main_sha"
+          if [ "$TESTED_SHA" = "$latest_main_sha" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+            echo "Tested commit is still the latest main commit."
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping outdated artifact preparation for $TESTED_SHA because main is now $latest_main_sha."
+          fi
+
+      - name: Assemble the isolated Pages artifact
+        if: ${{ steps.freshness.outputs.current == 'true' }}
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site
+          cp index.html style.css script.js taskflow-helpers.js favicon.svg _site/
+          touch _site/.nojekyll
+
+      - name: Verify the Pages artifact contains only approved files
+        if: ${{ steps.freshness.outputs.current == 'true' }}
+        run: |
+          set -euo pipefail
+          expected="$(printf '%s\n' .nojekyll favicon.svg index.html script.js style.css taskflow-helpers.js | sort)"
+          actual="$(find _site -mindepth 1 -printf '%P\n' | sort)"
+          if [ "$actual" != "$expected" ]; then
+            echo "Pages artifact contents did not match the approved allowlist."
+            echo "Expected:"
+            echo "$expected"
+            echo "Actual:"
+            echo "$actual"
+            exit 1
+          fi
+          echo "Pages artifact contains only the approved files."
+
+      - name: Upload GitHub Pages artifact
+        if: ${{ steps.freshness.outputs.current == 'true' }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+          include-hidden-files: true
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        if: ${{ needs.build.outputs.current == 'true' }}
+        uses: actions/configure-pages@v6
+        with:
+          enablement: false
+
+      - name: Confirm the tested commit is still the latest main commit
+        id: freshness
+        if: ${{ needs.build.outputs.current == 'true' }}
+        env:
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          latest_main_sha="$(gh api "repos/${REPOSITORY}/commits/main" --jq .sha)"
+          if [ -z "$latest_main_sha" ]; then
+            echo "Unable to resolve the latest remote main SHA."
+            exit 1
+          fi
+          echo "Tested commit: $TESTED_SHA"
+          echo "Latest remote main: $latest_main_sha"
+          if [ "$TESTED_SHA" = "$latest_main_sha" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+            echo "Tested commit is still the latest main commit."
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping outdated deployment for $TESTED_SHA because main is now $latest_main_sha."
+          fi
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        if: ${{ needs.build.outputs.current == 'true' && steps.freshness.outputs.current == 'true' }}
+        uses: actions/deploy-pages@v5
