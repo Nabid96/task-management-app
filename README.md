@@ -4,11 +4,17 @@
 
 A responsive task management application built with vanilla JavaScript.
 
+## Live demo
+
+**[https://nabid96.github.io/task-management-app/](https://nabid96.github.io/task-management-app/)**
+
+The live site is published with GitHub Pages. Task data stays in the current browser and is not synchronised across devices.
+
 ## Project overview
 
 TaskFlow helps users organise daily work in the browser. It provides a dashboard for task statistics and completion progress, plus tools to create, edit, complete, search and manage tasks.
 
-The application is a front-end project built with HTML, CSS and JavaScript. Task data is stored locally in the browser.
+The application is a front-end project built with HTML, CSS and JavaScript. Task data is stored locally in the user's browser through `localStorage` and is not synchronised across devices or browsers.
 
 ## Implemented features
 
@@ -34,6 +40,7 @@ The application is a front-end project built with HTML, CSS and JavaScript. Task
 - Node.js and npm
 - Vitest, jsdom, Playwright and axe-core
 - GitHub Actions
+- GitHub Pages
 
 ## Installation and local development
 
@@ -111,6 +118,12 @@ npm run test:e2e:report
 - `npm run test:e2e:ui` opens Playwright interactive test mode
 - `npm run test:e2e:report` opens the latest Playwright HTML report
 
+## Manual testing
+
+TaskFlow has been manually tested in Google Chrome and Microsoft Edge. Manual checks covered task creation, editing, completion and deletion, localStorage persistence, theme switching, JSON import and export, and navigation between views.
+
+Responsive layout was also checked on mobile, tablet and desktop viewports.
+
 ## Continuous integration
 
 GitHub Actions runs the CI workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
@@ -132,7 +145,20 @@ On each run it:
 
 The Playwright HTML report is uploaded as a downloadable artifact when it exists. If tests fail, screenshots and traces from `test-results/` are uploaded as well.
 
-The CI badge above reports the latest workflow result on `main`. GitHub Actions CI has passed on `main` after the automated testing merge, with all 172 automated tests passing.
+The CI badge above reports the latest workflow result on `main`. GitHub Actions CI has passed on `main`, with all 172 automated tests passing.
+
+## Deployment
+
+GitHub Actions automatically deploys TaskFlow to GitHub Pages after a successful CI run on `main`.
+
+The deployment workflow in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
+
+1. Waits for the CI workflow to complete
+2. Continues only when CI succeeded for a push to `main`
+3. Publishes the tested commit when it is still the latest `main` commit
+4. Deploys the static application files to [https://nabid96.github.io/task-management-app/](https://nabid96.github.io/task-management-app/)
+
+Pull requests, feature branches and unsuccessful CI runs do not publish the live site.
 
 ## Responsive design and accessibility
 
@@ -160,7 +186,8 @@ The accessibility suite also includes **12** automated axe scans. These scans co
 task-management-app/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml
+│       ├── ci.yml
+│       └── deploy.yml
 ├── scripts/
 │   └── e2e-http-server.mjs
 ├── tests/
@@ -194,8 +221,8 @@ task-management-app/
 
 ## Current limitations
 
-- Data is stored locally in the browser
-- There is no backend database, authentication or cross-device synchronisation
+- Task data is stored locally in the user's browser and is not synchronised across devices
+- There is no backend database or authentication
 - Automated browser tests currently target Chromium
 - Automated accessibility testing does not replace manual accessibility evaluation
 
